@@ -10,11 +10,15 @@
   (`face_blur.py`: YuNet tabanli yuz bulaniklastirma — model
   `scripts/download_face_model.py` ile indirilir; `incident.py`:
   dogrulanmis olaylarin kaydi (`Incident`/`IncidentRecorder`);
-  `monitor.py`: tespit+takip+dogrulama+kayit CLI'si.)
-- `api/` — FastAPI/WebSocket sunucusu, guvenlik paneline veri akisi.
-  (`server.py`: `POST /events` ile olay alir, config.yaml'daki
-  `dashboard_ws_path` uzerinden baglı panellere yayinlar; `/` adresinde
-  `static/index.html` panel sayfasini sunar. Calistirma:
-  `uvicorn src.api.server:app`. `src/alert/monitor.py --api-url` ile
-  birlikte kullanilir.)
+  `monitor.py`: tespit+takip+dogrulama+kayit CLI'si. `--show` canli
+  bir pencere acar; `--stream` (`--api-url` ile) her kareyi tespit
+  kutulariyla panele gonderir.)
+- `api/` — FastAPI/WebSocket sunucusu, guvenlik paneline veri ve
+  canli video akisi. (`server.py`: `POST /events` ile olay alir,
+  config.yaml'daki `dashboard_ws_path` uzerinden baglı panellere
+  yayinlar; `POST /frame` ile gelen kareleri `/ws/video` uzerinden
+  canli yayinlar (gecmis tutulmaz); `/` adresinde `static/index.html`
+  panel sayfasini sunar. Calistirma: `uvicorn src.api.server:app`.
+  `src/alert/monitor.py --api-url ... --stream` ile birlikte
+  kullanilir.)
 - `utils/` — Ortak yardimci fonksiyonlar (config okuma, loglama, vb.).

@@ -46,6 +46,35 @@
   }
   #status.connected .dot { background: var(--ok); }
   main { padding: 24px; max-width: 980px; margin: 0 auto; }
+  #video-card {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    margin-bottom: 24px;
+    background: #000;
+  }
+  #video-card .video-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    background: var(--panel);
+    font-size: 13px;
+    color: var(--muted);
+  }
+  #camera-feed {
+    display: block;
+    width: 100%;
+    max-height: 480px;
+    object-fit: contain;
+    background: #000;
+  }
+  #video-placeholder {
+    padding: 48px 0;
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+  }
   #empty {
     color: var(--muted);
     text-align: center;
@@ -77,6 +106,18 @@
   <div id="status"><span class="dot"></span><span id="status-text">bağlanıyor...</span></div>
 </header>
 <main>
+  <div id="video-card">
+    <div class="video-header">
+      <span>Canlı Kamera</span>
+      <span id="video-status">bağlı değil</span>
+    </div>
+    <img id="camera-feed" alt="Canlı kamera görüntüsü" style="display:none">
+    <div id="video-placeholder">
+      Kamera akışı yok. <code>src/alert/monitor.py</code>'yi
+      <code>--stream</code> ile çalıştırınca burada görünür.
+    </div>
+  </div>
+
   <div id="empty">Henüz doğrulanmış olay yok.</div>
   <table id="incident-table" style="display:none">
     <thead>
@@ -98,6 +139,9 @@ const statusText = document.getElementById('status-text');
 const emptyEl = document.getElementById('empty');
 const tableEl = document.getElementById('incident-table');
 const bodyEl = document.getElementById('incident-body');
+const cameraFeed = document.getElementById('camera-feed');
+const videoPlaceholder = document.getElementById('video-placeholder');
+const videoStatus = document.getElementById('video-status');
 
 function setStatus(connected, text) {
   statusEl.classList.toggle('connected', connected);
@@ -156,7 +200,35 @@ async function connect() {
   ws.onmessage = (event) => addIncident(JSON.parse(event.data));
 }
 
+let lastFrameUrl = null;
+
+function connectVideo() {
+  videoStatus.textContent = 'bağlanıyor...';
+  const protocol = location.protocol === 'https:' ? 'wss://' : 'ws://';
+  const ws = new WebSocket(protocol + location.host + '/ws/video');
+  ws.binaryType = 'blob';
+
+  ws.onopen = () => { videoStatus.textContent = 'bağlı, kare bekleniyor...'; };
+  ws.onclose = () => {
+    videoStatus.textContent = 'bağlı değil, yeniden deneniyor...';
+    cameraFeed.style.display = 'none';
+    videoPlaceholder.style.display = '';
+    setTimeout(connectVideo, 3000);
+  };
+  ws.onerror = () => ws.close();
+  ws.onmessage = (event) => {
+    const url = URL.createObjectURL(event.data);
+    cameraFeed.src = url;
+    cameraFeed.style.display = '';
+    videoPlaceholder.style.display = 'none';
+    videoStatus.textContent = 'canlı';
+    if (lastFrameUrl) URL.revokeObjectURL(lastFrameUrl);
+    lastFrameUrl = url;
+  };
+}
+
 connect();
+connectVideo();
 </script>
 </body>
 </html>

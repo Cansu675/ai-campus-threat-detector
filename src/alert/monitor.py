@@ -14,7 +14,7 @@ adim 4). --api-url verilmezse olaylar sadece konsola yazdirilir.
 Kullanim:
     python -m src.alert.monitor --source path/to/video.mp4 --camera-id cam-01 --location "A Blok 1. Kat"
     python -m src.alert.monitor --source 0 --camera-id cam-01 --location "A Blok" --show
-    python -m src.alert.monitor --source 0 --camera-id cam-01 --location "A Blok" --api-url http://localhost:8000
+    python -m src.alert.monitor --source 0 --camera-id cam-01 --location "A Blok" --api-url http://localhost:8000 --stream
 """
 from __future__ import annotations
 
@@ -55,7 +55,15 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Tespit kutulariyla birlikte canli bir pencere acar (webcam ile test icin)",
     )
-    return parser.parse_args()
+    parser.add_argument(
+        "--stream",
+        action="store_true",
+        help="Her kareyi (tespit kutulariyla) --api-url'deki /frame ucuna gonderip panelde canli gosterir",
+    )
+    args = parser.parse_args()
+    if args.stream and not args.api_url:
+        raise SystemExit("--stream icin --api-url gereklidir")
+    return args
 
 
 def post_incident(api_url: str, incident_dict: dict) -> None:
@@ -67,6 +75,17 @@ def post_incident(api_url: str, incident_dict: dict) -> None:
         method="POST",
     )
     with urllib.request.urlopen(request, timeout=5) as response:
+        response.read()
+
+
+def post_frame(api_url: str, frame_bytes: bytes) -> None:
+    request = urllib.request.Request(
+        f"{api_url.rstrip('/')}/frame",
+        data=frame_bytes,
+        headers={"Content-Type": "image/jpeg"},
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=2) as response:
         response.read()
 
 
@@ -119,6 +138,15 @@ def main() -> None:
     )
 
     for result in results:
+        if args.stream:
+            annotated = result.plot()  # tespit kutulari cizilmis kare
+            ok, encoded = cv2.imencode(".jpg", annotated, [cv2.IMWRITE_JPEG_QUALITY, 70])
+            if ok:
+                try:
+                    post_frame(args.api_url, encoded.tobytes())
+                except (urllib.error.URLError, OSError):
+                    pass  # video akisi hatasi olay tespitini durdurmamali
+
         names = result.names
         tracks: list[TrackedDetection] = []
         if result.boxes.id is not None:
