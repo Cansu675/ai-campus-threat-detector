@@ -6,16 +6,21 @@ konumu ve olay bilgisiyle bir Incident uretir; olay anindaki kare
 (istege bagli yuz bulaniklastirmasiyla) diske kaydedilir. Rutin
 kareler HICBIR ZAMAN kaydedilmez (config.yaml: store_routine_frames).
 
-Henuz YOK: guvenlik paneline gercek zamanli iletim (bkz. src/api,
-FastAPI/WebSocket - dashboard_ws_path).
+--api-url verilirse, dogrulanan her olay src/api/server.py'deki
+/events ucuna POST edilir; sunucu da onu /ws/alerts uzerinden
+guvenlik paneline yayinlar (bkz. README "Onerilen sistem akisi"
+adim 4). --api-url verilmezse olaylar sadece konsola yazdirilir.
 
 Kullanim:
     python -m src.alert.monitor --source path/to/video.mp4 --camera-id cam-01 --location "A Blok 1. Kat"
+    python -m src.alert.monitor --source 0 --camera-id cam-01 --location "A Blok" --api-url http://localhost:8000
 """
 from __future__ import annotations
 
 import argparse
 import json
+import urllib.error
+import urllib.request
 
 import cv2
 
@@ -39,7 +44,24 @@ def parse_args() -> argparse.Namespace:
         default=str(PROJECT_ROOT / "data" / "processed" / "incidents"),
         help="Dogrulanmis olay karelerinin kaydedilecegi klasor",
     )
+    parser.add_argument(
+        "--api-url",
+        default=None,
+        help="Verilirse olaylar bu adresteki /events ucuna POST edilir (orn. http://localhost:8000)",
+    )
     return parser.parse_args()
+
+
+def post_incident(api_url: str, incident_dict: dict) -> None:
+    data = json.dumps(incident_dict).encode("utf-8")
+    request = urllib.request.Request(
+        f"{api_url.rstrip('/')}/events",
+        data=data,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=5) as response:
+        response.read()
 
 
 def main() -> None:
@@ -109,6 +131,11 @@ def main() -> None:
         for event in verifier.update(tracks):
             incident = recorder.record(event, frame=result.orig_img)
             print(f"[OLAY] {json.dumps(incident.to_dict(), ensure_ascii=False)}")
+            if args.api_url:
+                try:
+                    post_incident(args.api_url, incident.to_dict())
+                except (urllib.error.URLError, OSError) as exc:
+                    print(f"[uyari] API'ye gonderilemedi: {exc}")
 
 
 if __name__ == "__main__":

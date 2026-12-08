@@ -11,5 +11,9 @@
   `scripts/download_face_model.py` ile indirilir; `incident.py`:
   dogrulanmis olaylarin kaydi (`Incident`/`IncidentRecorder`);
   `monitor.py`: tespit+takip+dogrulama+kayit CLI'si.)
-- `api/` — FastAPI/WebSocket sunucusu, guvenlik paneline veri akisi. (henuz bos)
+- `api/` — FastAPI/WebSocket sunucusu, guvenlik paneline veri akisi.
+  (`server.py`: `POST /events` ile olay alir, config.yaml'daki
+  `dashboard_ws_path` uzerinden baglı panellere yayinlar. Calistirma:
+  `uvicorn src.api.server:app`. `src/alert/monitor.py --api-url` ile
+  birlikte kullanilir.)
 - `utils/` — Ortak yardimci fonksiyonlar (config okuma, loglama, vb.).

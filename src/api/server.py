@@ -1,0 +1,94 @@
+"""FastAPI + WebSocket sunucusu - proje yol haritasinin son adimi
+(bkz. README "Onerilen sistem akisi" adim 4): dogrulanmis olaylari
+guvenlik paneline gercek zamanli iletir.
+
+Akis:
+    src/alert/monitor.py (kenar cihazi) --POST /events--> bu sunucu
+    --WebSocket (config.yaml: alert.dashboard_ws_path)--> guvenlik
+    paneli (dashboard)
+
+Yeni baglanan bir panel, kopmadan once gonderilmis son olaylari da
+(RECENT_HISTORY_SIZE kadar) hemen alir.
+
+Kullanim:
+    uvicorn src.api.server:app --host 0.0.0.0 --port 8000
+"""
+from __future__ import annotations
+
+from collections import deque
+
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from pydantic import BaseModel
+
+from src.utils.config import load_config
+
+_config = load_config()
+WS_PATH = _config["alert"]["dashboard_ws_path"]
+RECENT_HISTORY_SIZE = 50
+
+app = FastAPI(title="Okul Guvenligi Erken Tehdit Tespit - Olay API'si")
+
+
+class IncidentPayload(BaseModel):
+    track_id: int
+    class_name: str
+    camera_id: str
+    location: str
+    frame_index: int
+    consecutive_frames: int
+    timestamp: str
+    image_path: str | None = None
+
+
+class ConnectionManager:
+    """Baglanmis panel istemcilerini ve kisa bir olay gecmisini tutar."""
+
+    def __init__(self, history_size: int = RECENT_HISTORY_SIZE) -> None:
+        self._connections: list[WebSocket] = []
+        self._recent: deque[dict] = deque(maxlen=history_size)
+
+    async def connect(self, websocket: WebSocket) -> None:
+        await websocket.accept()
+        self._connections.append(websocket)
+        for incident in self._recent:
+            await websocket.send_json(incident)
+
+    def disconnect(self, websocket: WebSocket) -> None:
+        if websocket in self._connections:
+            self._connections.remove(websocket)
+
+    async def broadcast(self, incident: dict) -> None:
+        self._recent.append(incident)
+        stale: list[WebSocket] = []
+        for connection in self._connections:
+            try:
+                await connection.send_json(incident)
+            except Exception:
+                stale.append(connection)
+        for connection in stale:
+            self.disconnect(connection)
+
+
+manager = ConnectionManager()
+
+
+@app.get("/health")
+def health() -> dict:
+    return {"status": "ok"}
+
+
+@app.post("/events")
+async def receive_event(incident: IncidentPayload) -> dict:
+    await manager.broadcast(incident.model_dump())
+    return {"status": "yayinlandi"}
+
+
+@app.websocket(WS_PATH)
+async def alerts_ws(websocket: WebSocket) -> None:
+    await manager.connect(websocket)
+    try:
+        while True:
+            # Panelden veri beklenmiyor; baglanti sadece canli tutuluyor.
+            await websocket.receive_text()
+    except WebSocketDisconnect:
+        manager.disconnect(websocket)
