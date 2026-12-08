@@ -1,0 +1,24 @@
+# Proje konfigurasyonu - baslangic degerleri (TUBITAK 2209-A onerisinden)
+# Bu degerler henuz olculmemistir; ilk deneylerle guncellenmelidir.
+
+detection:
+  model: "yolov8s"        # alternatif: yolov11n
+  weights_path: "models/weights/best.pt"
+  conf_threshold: 0.5
+  classes:
+    - "firearm"
+    - "knife"
+
+tracking:
+  method: "bytetrack"
+  min_consecutive_frames: 3   # oneride 3-5 arasi
+  max_consecutive_frames: 5
+  window_ms: 150               # oneride ~100-150 ms, kamera FPS'ine bagli
+
+alert:
+  blur_faces: true
+  store_routine_frames: false   # sadece olay anindaki kareler saklanir
+  dashboard_ws_path: "/ws/alerts"
+
+evaluation:
+  target_map50: 0.85   # oneri hedefi, henuz dogrulanmadi

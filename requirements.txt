@@ -1,0 +1,32 @@
+
+# --- Nesne tespiti ---
+ultralytics>=8.3.0          # YOLOv8 / YOLOv11 model ailesi
+opencv-python>=4.10.0       # Goruntu/video okuma ve isleme
+
+# --- Model disa aktarim / hizlandirma ---
+onnx>=1.17.0
+onnxruntime>=1.20.0          # CPU/GPU cikarim; TensorRT ayri kurulur (donanima bagli, burada yok)
+
+# --- Takip ve zamansal dogrulama ---
+# ByteTrack, ultralytics paketine gomulu geldigi icin (model.track(),
+# bkz. src/tracking/) ayri bir takip paketine ihtiyac yoktur; sadece
+# ByteTrack'in icerde kullandigi lap (linear assignment) gerekir.
+lap>=0.5.12
+
+# --- Sunucu ve olay iletimi ---
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+websockets>=13.0
+pydantic>=2.9.0
+python-multipart>=0.0.12
+
+# --- Genel yardimcilar ---
+numpy>=1.26.0
+PyYAML>=6.0.2
+
+# --- Test ---
+pytest>=8.3.0
+pytest-cov>=5.0.0
+
+# --- Veri seti indirme (opsiyonel, scripts/download_dataset.py icin) ---
+roboflow>=1.1.0
