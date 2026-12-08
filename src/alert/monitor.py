@@ -20,6 +20,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import queue
+import threading
 import urllib.error
 import urllib.request
 
@@ -40,6 +42,13 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--config", default=None)
     parser.add_argument("--conf", type=float, default=None)
     parser.add_argument("--fps", type=float, default=None)
+    parser.add_argument(
+        "--imgsz",
+        type=int,
+        default=384,
+        help="Cikarim goruntu boyutu (varsayilan egitimle ayni: 384). "
+        "CPU'da daha hizli calismak icin kucultulebilir (orn. 320).",
+    )
     parser.add_argument(
         "--output-dir",
         default=str(PROJECT_ROOT / "data" / "processed" / "incidents"),
@@ -89,6 +98,38 @@ def post_frame(api_url: str, frame_bytes: bytes) -> None:
         response.read()
 
 
+class FrameStreamer:
+    """Kareleri AYRI bir thread'de gonderir; yavas/kopuk bir aga
+    ragmen ana tespit donguusu asla beklemez. Gonderim gerisinde
+    kalirsa en son kareyi tutar, bekleyen eski kareyi atar (goruntu
+    "kesik kesik ve geciktirerek" degil, her zaman en guncel kareyle
+    gelir)."""
+
+    def __init__(self, api_url: str) -> None:
+        self._api_url = api_url
+        self._queue: queue.Queue[bytes] = queue.Queue(maxsize=1)
+        self._thread = threading.Thread(target=self._run, daemon=True)
+        self._thread.start()
+
+    def submit(self, frame_bytes: bytes) -> None:
+        try:
+            self._queue.get_nowait()
+        except queue.Empty:
+            pass
+        try:
+            self._queue.put_nowait(frame_bytes)
+        except queue.Full:
+            pass
+
+    def _run(self) -> None:
+        while True:
+            frame_bytes = self._queue.get()
+            try:
+                post_frame(self._api_url, frame_bytes)
+            except (urllib.error.URLError, OSError):
+                pass
+
+
 def main() -> None:
     args = parse_args()
     config = load_config(args.config) if args.config else load_config()
@@ -127,9 +168,12 @@ def main() -> None:
     if isinstance(source, str) and source.isdigit():
         source = int(source)
 
+    streamer = FrameStreamer(args.api_url) if args.stream else None
+
     results = model.track(
         source=source,
         conf=conf_threshold,
+        imgsz=args.imgsz,
         tracker="bytetrack.yaml",
         persist=True,
         stream=True,
@@ -138,14 +182,11 @@ def main() -> None:
     )
 
     for result in results:
-        if args.stream:
+        if streamer is not None:
             annotated = result.plot()  # tespit kutulari cizilmis kare
             ok, encoded = cv2.imencode(".jpg", annotated, [cv2.IMWRITE_JPEG_QUALITY, 70])
             if ok:
-                try:
-                    post_frame(args.api_url, encoded.tobytes())
-                except (urllib.error.URLError, OSError):
-                    pass  # video akisi hatasi olay tespitini durdurmamali
+                streamer.submit(encoded.tobytes())
 
         names = result.names
         tracks: list[TrackedDetection] = []

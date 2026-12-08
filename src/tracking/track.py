@@ -37,6 +37,13 @@ def parse_args() -> argparse.Namespace:
         default=None,
         help="Kaynagin FPS'i otomatik okunamiyorsa (orn. webcam) elle belirtin",
     )
+    parser.add_argument(
+        "--imgsz",
+        type=int,
+        default=384,
+        help="Cikarim goruntu boyutu (varsayilan egitimle ayni: 384). "
+        "CPU'da daha hizli calismak icin kucultulebilir (orn. 320).",
+    )
     return parser.parse_args()
 
 
@@ -86,6 +93,7 @@ def main() -> None:
     results = model.track(
         source=source,
         conf=conf_threshold,
+        imgsz=args.imgsz,
         tracker="bytetrack.yaml",
         persist=True,
         stream=True,
