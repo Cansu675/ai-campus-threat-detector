@@ -16,8 +16,10 @@ Kullanim:
 from __future__ import annotations
 
 from collections import deque
+from pathlib import Path
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from src.utils.config import load_config
@@ -25,6 +27,7 @@ from src.utils.config import load_config
 _config = load_config()
 WS_PATH = _config["alert"]["dashboard_ws_path"]
 RECENT_HISTORY_SIZE = 50
+STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 app = FastAPI(title="Okul Guvenligi Erken Tehdit Tespit - Olay API'si")
 
@@ -77,6 +80,13 @@ def health() -> dict:
     return {"status": "ok"}
 
 
+@app.get("/config")
+def get_config() -> dict:
+    """Dashboard'un (src/api/static/index.html) websocket yolunu
+    config.yaml ile tekrar yazmadan ogrenmesi icin."""
+    return {"ws_path": WS_PATH}
+
+
 @app.post("/events")
 async def receive_event(incident: IncidentPayload) -> dict:
     await manager.broadcast(incident.model_dump())
@@ -92,3 +102,9 @@ async def alerts_ws(websocket: WebSocket) -> None:
             await websocket.receive_text()
     except WebSocketDisconnect:
         manager.disconnect(websocket)
+
+
+# En sonda eklenir: yukaridaki /health, /config, /events ve WS_PATH
+# rotalarindan sonra gelmeyen her istegi static/index.html'e (panel
+# sayfasi) dusurur.
+app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="dashboard")

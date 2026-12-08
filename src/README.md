@@ -13,7 +13,8 @@
   `monitor.py`: tespit+takip+dogrulama+kayit CLI'si.)
 - `api/` — FastAPI/WebSocket sunucusu, guvenlik paneline veri akisi.
   (`server.py`: `POST /events` ile olay alir, config.yaml'daki
-  `dashboard_ws_path` uzerinden baglı panellere yayinlar. Calistirma:
+  `dashboard_ws_path` uzerinden baglı panellere yayinlar; `/` adresinde
+  `static/index.html` panel sayfasini sunar. Calistirma:
   `uvicorn src.api.server:app`. `src/alert/monitor.py --api-url` ile
   birlikte kullanilir.)
 - `utils/` — Ortak yardimci fonksiyonlar (config okuma, loglama, vb.).
