@@ -39,6 +39,31 @@ boler ve bir `dataset.yaml` uretir (sinif eslemesi: `pistol` ->
 Kullanirken CC BY 4.0 geregi veri setine atif yapin (bkz.
 `data/raw/ari_dasci/License.md`).
 
+## Ek: hhh134/YOLO-DeskDataset (hard-negative / yanlis pozitif azaltma)
+
+Ilk egitimde (bkz. `docs/evaluation.md`) model, elde tutulan kalem gibi
+uzun/ince nesneleri silah olarak yanlis tespit etti. Bunu azaltmak
+icin HuggingFace'teki masa-ustu nesne veri seti (kalem, cetvel, makas,
+kalemlik, vb. 80 sinif - hicbiri silah degil, CC BY 4.0) kullanildi.
+
+Bu veri setindeki kendi 80 sinif etiketi KULLANILMAZ: her goruntu
+`scripts/prepare_desk_dataset.py` ile BOS bir etiketle ("burada
+firearm/knife yok") `data/processed/ari_dasci/` egitim setine
+hard-negative olarak eklenir; amaci yeni bir sinif eklemek degil,
+modele "uzun/ince elde tutulan nesne her zaman silah degildir"
+ogretmektir.
+
+- Kaynak: https://huggingface.co/datasets/hhh134/YOLO-DeskDataset (CC BY 4.0)
+- Augmente edilmis kopyalar (`_aug` iceren dosya adlari) atlanir;
+  sadece ~567 ozgun goruntu kullanilir.
+
+```bash
+python scripts/download_desk_dataset.py
+python scripts/prepare_desk_dataset.py
+```
+
+Kullanirken CC BY 4.0 geregi veri setine atif yapin.
+
 ## Secenek 2: Roboflow Universe
 
 1. https://universe.roboflow.com adresinde "weapon detection" veya

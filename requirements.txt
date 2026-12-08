@@ -30,6 +30,7 @@ pytest-cov==7.1.0
 
 # --- Veri seti indirme (opsiyonel, scripts/download_dataset.py icin) ---
 roboflow==1.7.5
+huggingface_hub==2.6.0        # scripts/download_desk_dataset.py icin
 
 # Not: Surumler .venv'de test edilmis tam surumlere sabitlendi (bkz.
 # proje gecmisi: opencv-python 5.x'in cv2.CascadeClassifier'i

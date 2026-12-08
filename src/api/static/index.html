@@ -6,15 +6,18 @@
 <title>Güvenlik Paneli - Olay Akışı</title>
 <style>
   :root {
-    --bg: #0f172a;
-    --panel: #1e293b;
-    --border: #334155;
+    --bg: #0b0f17;
+    --panel: #121826;
+    --panel-2: #1a2232;
+    --border: #263044;
     --text: #e2e8f0;
-    --muted: #94a3b8;
+    --muted: #7c8aa3;
     --ok: #22c55e;
     --bad: #ef4444;
+    --warn: #f59e0b;
     --firearm: #ef4444;
     --knife: #f59e0b;
+    --accent: #38bdf8;
   }
   * { box-sizing: border-box; }
   body {
@@ -27,64 +30,158 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 16px 24px;
+    padding: 12px 20px;
     border-bottom: 1px solid var(--border);
+    background: var(--panel);
   }
-  h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  header h1 { font-size: 16px; margin: 0; font-weight: 600; letter-spacing: .02em; }
+  header h1 .sub { color: var(--muted); font-weight: 400; font-size: 12px; margin-left: 10px; }
   #status {
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: 13px;
+    font-size: 12px;
     color: var(--muted);
   }
   #status .dot {
-    width: 9px;
-    height: 9px;
+    width: 8px;
+    height: 8px;
     border-radius: 50%;
     background: var(--bad);
   }
-  #status.connected .dot { background: var(--ok); }
-  main { padding: 24px; max-width: 980px; margin: 0 auto; }
-  #video-card {
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    overflow: hidden;
-    margin-bottom: 24px;
-    background: #000;
+  #status.connected .dot { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
+
+  #layout {
+    display: grid;
+    grid-template-columns: 220px 1fr;
+    gap: 16px;
+    padding: 16px;
+    max-width: 1400px;
+    margin: 0 auto;
   }
-  #video-card .video-header {
+
+  /* --- Kamera listesi (yan panel) --- */
+  #camera-list { display: flex; flex-direction: column; gap: 10px; }
+  #camera-list .section-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    color: var(--muted);
+    margin: 4px 2px;
+  }
+  .cam-tile {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--panel);
+    padding: 10px;
+    cursor: default;
+  }
+  .cam-tile.active { border-color: var(--accent); background: var(--panel-2); }
+  .cam-tile .cam-tile-top {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 10px 14px;
-    background: var(--panel);
     font-size: 13px;
-    color: var(--muted);
+    font-weight: 600;
   }
+  .cam-tile .cam-tile-loc { font-size: 11px; color: var(--muted); margin-top: 3px; }
+  .cam-tile .cam-dot {
+    width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex: none;
+  }
+  .cam-tile.active .cam-dot { background: var(--ok); box-shadow: 0 0 5px var(--ok); }
+  .cam-tile.placeholder {
+    border-style: dashed;
+    color: var(--muted);
+    text-align: center;
+    padding: 16px 10px;
+    font-size: 12px;
+    opacity: .6;
+  }
+  .cam-tile.placeholder .plus { font-size: 18px; display: block; margin-bottom: 2px; }
+
+  /* --- Ana icerik --- */
+  #main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+  #video-card {
+    position: relative;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    background: #000;
+  }
+  #video-card .video-frame { position: relative; background: #000; min-height: 360px; }
   #camera-feed {
     display: block;
     width: 100%;
-    max-height: 480px;
+    max-height: 560px;
     object-fit: contain;
     background: #000;
   }
   #video-placeholder {
-    padding: 48px 0;
+    padding: 64px 0;
     text-align: center;
     color: var(--muted);
     font-size: 13px;
   }
+  .overlay-top-left, .overlay-top-right, .overlay-bottom-left {
+    position: absolute;
+    font-size: 12px;
+    font-family: "Consolas", monospace;
+    color: #e5f3ff;
+    text-shadow: 0 1px 3px rgba(0,0,0,.9);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    z-index: 2;
+    pointer-events: none;
+  }
+  .overlay-top-left { top: 10px; left: 12px; }
+  .overlay-top-right { top: 10px; right: 12px; }
+  .overlay-bottom-left { bottom: 10px; left: 12px; }
+  .rec-dot {
+    width: 8px; height: 8px; border-radius: 50%; background: var(--bad);
+    animation: blink 1.2s infinite;
+  }
+  @keyframes blink { 0%,50% { opacity: 1; } 51%,100% { opacity: .2; } }
+
+  /* --- Tehdit uyari bandi --- */
+  #alert-banner {
+    display: none;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border-radius: 8px;
+    background: linear-gradient(90deg, #7f1d1d, #991b1b);
+    border: 1px solid #f87171;
+    box-shadow: 0 0 24px rgba(239,68,68,.45);
+    animation: pulse-banner 1.4s infinite;
+  }
+  #alert-banner.show { display: flex; }
+  #alert-banner .icon { font-size: 22px; }
+  #alert-banner .msg { font-size: 14px; font-weight: 600; }
+  #alert-banner .detail { font-size: 12px; color: #fecaca; margin-top: 2px; font-weight: 400; }
+  @keyframes pulse-banner {
+    0%,100% { box-shadow: 0 0 18px rgba(239,68,68,.35); }
+    50% { box-shadow: 0 0 30px rgba(239,68,68,.65); }
+  }
+
   #empty {
     color: var(--muted);
     text-align: center;
-    padding: 48px 0;
+    padding: 40px 0;
     border: 1px dashed var(--border);
     border-radius: 10px;
   }
+  #incident-section {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--panel);
+    padding: 14px 16px;
+  }
+  #incident-section h2 { font-size: 13px; margin: 0 0 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
-  th { color: var(--muted); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
   tr:first-child td { font-weight: 600; }
   .badge {
     display: inline-block;
@@ -98,41 +195,71 @@
   .badge.knife { background: var(--knife); }
   .badge.other { background: var(--border); color: var(--text); }
   .muted { color: var(--muted); font-size: 12px; }
+
+  @media (max-width: 820px) {
+    #layout { grid-template-columns: 1fr; }
+  }
 </style>
 </head>
 <body>
 <header>
-  <h1>Güvenlik Paneli — Olay Akışı</h1>
+  <h1>Güvenlik Paneli <span class="sub">Erken Tehdit Tespiti</span></h1>
   <div id="status"><span class="dot"></span><span id="status-text">bağlanıyor...</span></div>
 </header>
-<main>
-  <div id="video-card">
-    <div class="video-header">
-      <span>Canlı Kamera</span>
-      <span id="video-status">bağlı değil</span>
-    </div>
-    <img id="camera-feed" alt="Canlı kamera görüntüsü" style="display:none">
-    <div id="video-placeholder">
-      Kamera akışı yok. <code>src/alert/monitor.py</code>'yi
-      <code>--stream</code> ile çalıştırınca burada görünür.
-    </div>
-  </div>
 
-  <div id="empty">Henüz doğrulanmış olay yok.</div>
-  <table id="incident-table" style="display:none">
-    <thead>
-      <tr>
-        <th>Zaman</th>
-        <th>Sınıf</th>
-        <th>Kamera</th>
-        <th>Konum</th>
-        <th>Takip No</th>
-        <th>Ardışık Kare</th>
-      </tr>
-    </thead>
-    <tbody id="incident-body"></tbody>
-  </table>
-</main>
+<div id="layout">
+  <aside id="camera-list">
+    <div class="section-label">Kameralar</div>
+    <div class="cam-tile active" id="cam-tile-main">
+      <div class="cam-tile-top"><span id="cam-tile-name">cam-01</span><span class="cam-dot"></span></div>
+      <div class="cam-tile-loc" id="cam-tile-loc">bağlantı bekleniyor</div>
+    </div>
+    <div class="cam-tile placeholder"><span class="plus">+</span>Kamera Ekle</div>
+    <div class="cam-tile placeholder"><span class="plus">+</span>Kamera Ekle</div>
+  </aside>
+
+  <main id="main">
+    <div id="alert-banner">
+      <span class="icon">⚠️</span>
+      <div>
+        <div class="msg" id="alert-banner-msg">Tehdit tespit edildi</div>
+        <div class="detail" id="alert-banner-detail"></div>
+      </div>
+    </div>
+
+    <div id="video-card">
+      <div class="video-frame">
+        <span class="overlay-top-left"><span class="rec-dot"></span><span id="overlay-cam-name">cam-01</span></span>
+        <span class="overlay-top-right" id="overlay-clock"></span>
+        <span class="overlay-bottom-left" id="overlay-status">bağlı değil</span>
+        <img id="camera-feed" alt="Canlı kamera görüntüsü" style="display:none">
+        <div id="video-placeholder">
+          Kamera akışı yok. <code>src/alert/monitor.py</code>'yi
+          <code>--stream</code> ile çalıştırınca burada görünür.
+        </div>
+      </div>
+    </div>
+
+    <div id="incident-section">
+      <h2>Doğrulanmış Olaylar</h2>
+      <div id="empty">Henüz doğrulanmış olay yok.</div>
+      <table id="incident-table" style="display:none">
+        <thead>
+          <tr>
+            <th>Zaman</th>
+            <th>Sınıf</th>
+            <th>Kamera</th>
+            <th>Konum</th>
+            <th>Takip No</th>
+            <th>Ardışık Kare</th>
+          </tr>
+        </thead>
+        <tbody id="incident-body"></tbody>
+      </table>
+    </div>
+  </main>
+</div>
+
 <script>
 const statusEl = document.getElementById('status');
 const statusText = document.getElementById('status-text');
@@ -141,7 +268,14 @@ const tableEl = document.getElementById('incident-table');
 const bodyEl = document.getElementById('incident-body');
 const cameraFeed = document.getElementById('camera-feed');
 const videoPlaceholder = document.getElementById('video-placeholder');
-const videoStatus = document.getElementById('video-status');
+const overlayStatus = document.getElementById('overlay-status');
+const overlayClock = document.getElementById('overlay-clock');
+const overlayCamName = document.getElementById('overlay-cam-name');
+const camTileName = document.getElementById('cam-tile-name');
+const camTileLoc = document.getElementById('cam-tile-loc');
+const alertBanner = document.getElementById('alert-banner');
+const alertBannerMsg = document.getElementById('alert-banner-msg');
+const alertBannerDetail = document.getElementById('alert-banner-detail');
 
 function setStatus(connected, text) {
   statusEl.classList.toggle('connected', connected);
@@ -154,12 +288,60 @@ function badgeClass(className) {
   return 'other';
 }
 
+function classLabelTr(className) {
+  if (className === 'firearm') return 'SİLAH';
+  if (className === 'knife') return 'BIÇAK';
+  return className;
+}
+
 function formatTime(isoTimestamp) {
   try {
     return new Date(isoTimestamp).toLocaleTimeString('tr-TR');
   } catch {
     return isoTimestamp;
   }
+}
+
+function tickClock() {
+  overlayClock.textContent = new Date().toLocaleTimeString('tr-TR');
+}
+setInterval(tickClock, 1000);
+tickClock();
+
+/* --- Bildirim sesi: disaridan dosya gerektirmeden Web Audio API ile
+   uretilen kisa bir alarm sesi (iki perde, "bip-bip"). --- */
+let audioCtx = null;
+function playAlertSound() {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const now = audioCtx.currentTime;
+    [0, 0.22].forEach((offset) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'square';
+      osc.frequency.value = 880;
+      gain.gain.setValueAtTime(0.0001, now + offset);
+      gain.gain.exponentialRampToValueAtTime(0.25, now + offset + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.18);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now + offset);
+      osc.stop(now + offset + 0.2);
+    });
+  } catch {
+    // Tarayici otomatik ses oynatmaya izin vermiyorsa sessizce gec.
+  }
+}
+
+let bannerTimeout = null;
+function showAlertBanner(incident) {
+  alertBannerMsg.textContent = `${classLabelTr(incident.class_name)} TESPİT EDİLDİ`;
+  alertBannerDetail.textContent =
+    `${incident.camera_id} · ${incident.location} · ${formatTime(incident.timestamp)}`;
+  alertBanner.classList.add('show');
+  clearTimeout(bannerTimeout);
+  bannerTimeout = setTimeout(() => alertBanner.classList.remove('show'), 8000);
+  playAlertSound();
 }
 
 function addIncident(incident) {
@@ -176,6 +358,12 @@ function addIncident(incident) {
     <td class="muted">${incident.consecutive_frames}</td>
   `;
   bodyEl.prepend(row);
+
+  camTileName.textContent = incident.camera_id;
+  camTileLoc.textContent = incident.location;
+  overlayCamName.textContent = incident.camera_id;
+
+  showAlertBanner(incident);
 }
 
 async function connect() {
@@ -203,16 +391,17 @@ async function connect() {
 let lastFrameUrl = null;
 
 function connectVideo() {
-  videoStatus.textContent = 'bağlanıyor...';
+  overlayStatus.textContent = 'bağlanıyor...';
   const protocol = location.protocol === 'https:' ? 'wss://' : 'ws://';
   const ws = new WebSocket(protocol + location.host + '/ws/video');
   ws.binaryType = 'blob';
 
-  ws.onopen = () => { videoStatus.textContent = 'bağlı, kare bekleniyor...'; };
+  ws.onopen = () => { overlayStatus.textContent = 'bağlı, kare bekleniyor...'; };
   ws.onclose = () => {
-    videoStatus.textContent = 'bağlı değil, yeniden deneniyor...';
+    overlayStatus.textContent = 'bağlı değil, yeniden deneniyor...';
     cameraFeed.style.display = 'none';
     videoPlaceholder.style.display = '';
+    document.getElementById('cam-tile-main').classList.remove('active');
     setTimeout(connectVideo, 3000);
   };
   ws.onerror = () => ws.close();
@@ -221,7 +410,8 @@ function connectVideo() {
     cameraFeed.src = url;
     cameraFeed.style.display = '';
     videoPlaceholder.style.display = 'none';
-    videoStatus.textContent = 'canlı';
+    overlayStatus.textContent = 'CANLI';
+    document.getElementById('cam-tile-main').classList.add('active');
     if (lastFrameUrl) URL.revokeObjectURL(lastFrameUrl);
     lastFrameUrl = url;
   };

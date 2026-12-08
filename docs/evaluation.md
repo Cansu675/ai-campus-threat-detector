@@ -82,3 +82,64 @@ Tam epoch-bazlı metrikler: `models/runs/ari_dasci_yolov8n_v1/results.csv`
    seçim) karşılaştırmalı bir eğitim.
 3. İkinci bir veri kaynağı (örn. gerçek CCTV görüntüsü) ekleyip
    genellemeyi test etmek.
+
+---
+
+# İkinci model (v2): hard-negative ile yeniden eğitim
+
+İlk modeli canlı kamerada test ederken, elde tutulan kalem gibi
+uzun/ince nesneler bazen `firearm` olarak yanlış tespit edildi
+(yanlış pozitif). Bunu azaltmak için `hhh134/YOLO-DeskDataset`
+(masa-üstü nesneler: kalem, cetvel, makas, vb. - CC BY 4.0, bkz.
+`docs/dataset.md`) kullanıldı: bu veri setindeki 567 özgün görüntü,
+kendi 80 sınıf etiketi KULLANILMADAN, BOŞ etiketle ("burada firearm/
+knife yok") eğitim setine hard-negative olarak eklendi (bkz.
+`scripts/prepare_desk_dataset.py`). Toplam eğitim seti 5078 → 5645
+görüntüye çıktı (4798 train + 846 val).
+
+Diğer ayarlar v1 ile aynı: yolov8n, 30 epoch, 384×384, batch 16,
+CPU-only, `models/runs/ari_dasci_yolov8n_v2_desknegatives`.
+
+## Standart metrikler: v1 vs v2
+
+| | v1 (negatifsiz) | v2 (hard-negative'li) |
+|---|---|---|
+| mAP@0.5 (genel) | 0.903 | 0.897 |
+| Precision (genel) | 0.907 | 0.899 |
+| Recall (genel) | 0.831 | 0.822 |
+| firearm mAP@0.5 | 0.863 | 0.854 |
+| knife mAP@0.5 | 0.943 | 0.940 |
+
+Standart val setinde (ki hard-negative görüntüler icin hiç
+"firearm/knife" etiketi yok, bu nedenle mAP'i doğrudan ölçmez) ufak
+bir gerileme var (~0.006 mAP50) - beklenen bir ödünleşim.
+
+## Asıl hedef: masa-üstü nesnelerde yanlış pozitif oranı
+
+84 masa-üstü (kalem/cetvel/vb. içeren, eğitimde KULLANILMAMIŞ val
+bölümü) görüntüde, modelin "firearm/knife" olarak yanlış tespit
+ettiği görüntü sayısı:
+
+| Güven eşiği (conf) | v1 (negatifsiz) | v2 (hard-negative'li) |
+|---|---|---|
+| 0.25 | **29/84 (%34.5)**, 36 kutu | **0/84 (%0)**, 0 kutu |
+| 0.10 | **62/84 (%73.8)**, 133 kutu | **2/84 (%2.4)**, 2 kutu |
+
+Proje varsayılan `conf_threshold` değeri (0.5) her iki modelde de
+0 yanlış pozitif veriyor (bu yüzden ilk gözlenen yanlış pozitif
+muhtemelen gerçek kamerada farklı acı/isik/mesafe kosullarinda konu
+olustu, duz masa fotograflarindan daha zorluydu) - ama daha dusuk
+esiklerde v1'in gercek bir egilimi oldugu acikca gorulüyor, v2 bunu
+buyuk olcude ortadan kaldirdi.
+
+**Sonuc:** `models/weights/best.pt` artik v2 agirliklarini kullaniyor
+(train_model.py tarafindan otomatik kopyalandi). Standart mAP'te
+gozardi edilebilir bir ödün ile, hedeflenen yanlis pozitif sorununda
+olçülebilir, buyuk bir iyilesme saglandi.
+
+## Hâlâ ölçülmedi
+
+- Gerçek kamerada (webcam/CCTV) elde kalem tutan birinin görüntüsüyle
+  dogrulama - yukaridaki test sadece duz masa fotograflarinda.
+- `src/tracking`'deki ardışık kare doğrulamasının canli akista yanlis
+  alarmi ek olarak ne kadar azalttigi.

@@ -20,5 +20,7 @@
   canli yayinlar (gecmis tutulmaz); `/` adresinde `static/index.html`
   panel sayfasini sunar. Calistirma: `uvicorn src.api.server:app`.
   `src/alert/monitor.py --api-url ... --stream` ile birlikte
-  kullanilir.)
+  kullanilir. Panel CCTV tarzinda: kamera listesi (ileride coklu
+  kamera icin yer tutucularla), video uzerinde REC/saat overlay'i,
+  silah/bicak tespitinde kirmizi uyari bandi + sesli bildirim.)
 - `utils/` — Ortak yardimci fonksiyonlar (config okuma, loglama, vb.).
