@@ -13,6 +13,7 @@ adim 4). --api-url verilmezse olaylar sadece konsola yazdirilir.
 
 Kullanim:
     python -m src.alert.monitor --source path/to/video.mp4 --camera-id cam-01 --location "A Blok 1. Kat"
+    python -m src.alert.monitor --source 0 --camera-id cam-01 --location "A Blok" --show
     python -m src.alert.monitor --source 0 --camera-id cam-01 --location "A Blok" --api-url http://localhost:8000
 """
 from __future__ import annotations
@@ -48,6 +49,11 @@ def parse_args() -> argparse.Namespace:
         "--api-url",
         default=None,
         help="Verilirse olaylar bu adresteki /events ucuna POST edilir (orn. http://localhost:8000)",
+    )
+    parser.add_argument(
+        "--show",
+        action="store_true",
+        help="Tespit kutulariyla birlikte canli bir pencere acar (webcam ile test icin)",
     )
     return parser.parse_args()
 
@@ -109,6 +115,7 @@ def main() -> None:
         persist=True,
         stream=True,
         verbose=False,
+        show=args.show,
     )
 
     for result in results:
