@@ -1,0 +1,115 @@
+"""Tespit + takip + ardisik kare dogrulama + olay kaydi - proje yol
+haritasinin 4. adimi (bkz. README "Onerilen sistem akisi" adim 4-5).
+
+src/tracking/track.py'nin devami: dogrulanan her olay icin, kamera
+konumu ve olay bilgisiyle bir Incident uretir; olay anindaki kare
+(istege bagli yuz bulaniklastirmasiyla) diske kaydedilir. Rutin
+kareler HICBIR ZAMAN kaydedilmez (config.yaml: store_routine_frames).
+
+Henuz YOK: guvenlik paneline gercek zamanli iletim (bkz. src/api,
+FastAPI/WebSocket - dashboard_ws_path).
+
+Kullanim:
+    python -m src.alert.monitor --source path/to/video.mp4 --camera-id cam-01 --location "A Blok 1. Kat"
+"""
+from __future__ import annotations
+
+import argparse
+import json
+
+import cv2
+
+from src.alert.incident import IncidentRecorder
+from src.detection.detect import resolve_weights
+from src.tracking.track import resolve_fps
+from src.tracking.verifier import TemporalVerifier, TrackedDetection
+from src.utils.config import PROJECT_ROOT, load_config
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Tespit + takip + dogrulama + olay kaydi")
+    parser.add_argument("--source", required=True, help="Video dosya yolu veya webcam indeksi (orn. 0)")
+    parser.add_argument("--camera-id", required=True, help="Kamera kimligi (orn. cam-01)")
+    parser.add_argument("--location", required=True, help="Kamera konumu (orn. 'A Blok 1. Kat')")
+    parser.add_argument("--config", default=None)
+    parser.add_argument("--conf", type=float, default=None)
+    parser.add_argument("--fps", type=float, default=None)
+    parser.add_argument(
+        "--output-dir",
+        default=str(PROJECT_ROOT / "data" / "processed" / "incidents"),
+        help="Dogrulanmis olay karelerinin kaydedilecegi klasor",
+    )
+    return parser.parse_args()
+
+
+def main() -> None:
+    args = parse_args()
+    config = load_config(args.config) if args.config else load_config()
+    det_cfg = config["detection"]
+    track_cfg = config["tracking"]
+    alert_cfg = config["alert"]
+
+    conf_threshold = args.conf if args.conf is not None else det_cfg["conf_threshold"]
+    weights = resolve_weights(det_cfg["weights_path"])
+
+    fps = resolve_fps(args.source, args.fps)
+    verifier = TemporalVerifier(
+        min_consecutive_frames=track_cfg["min_consecutive_frames"],
+        max_consecutive_frames=track_cfg["max_consecutive_frames"],
+        window_ms=track_cfg["window_ms"],
+        fps=fps,
+    )
+    recorder = IncidentRecorder(
+        camera_id=args.camera_id,
+        location=args.location,
+        output_dir=args.output_dir,
+        blur_faces_enabled=alert_cfg["blur_faces"],
+    )
+    print(f"[bilgi] fps={fps:.1f}, dogrulama penceresi={verifier.required_frames} ardisik kare")
+
+    try:
+        from ultralytics import YOLO
+    except ImportError as exc:  # pragma: no cover - ortam kurulum hatasi
+        raise SystemExit(
+            "ultralytics paketi bulunamadi. Once: pip install -r requirements.txt"
+        ) from exc
+
+    model = YOLO(weights)
+
+    source: str | int = args.source
+    if isinstance(source, str) and source.isdigit():
+        source = int(source)
+
+    results = model.track(
+        source=source,
+        conf=conf_threshold,
+        tracker="bytetrack.yaml",
+        persist=True,
+        stream=True,
+        verbose=False,
+    )
+
+    for result in results:
+        names = result.names
+        tracks: list[TrackedDetection] = []
+        if result.boxes.id is not None:
+            for box in result.boxes:
+                cls_id = int(box.cls.item())
+                tracks.append(
+                    TrackedDetection(
+                        track_id=int(box.id.item()),
+                        class_id=cls_id,
+                        class_name=names.get(cls_id, str(cls_id)),
+                    )
+                )
+
+        # Bu dongu SADECE dogrulanmis olaylar icin kare kaydeder;
+        # rutin kareler (verifier.update() olay dondurmedigi her kare)
+        # hicbir zaman diske yazilmaz (store_routine_frames ilkesi).
+        for event in verifier.update(tracks):
+            incident = recorder.record(event, frame=result.orig_img)
+            print(f"[OLAY] {json.dumps(incident.to_dict(), ensure_ascii=False)}")
+
+
+if __name__ == "__main__":
+    main()

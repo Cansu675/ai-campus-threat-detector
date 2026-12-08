@@ -6,6 +6,10 @@
   takip ve ardisik kare dogrulama mantigi.
   (`verifier.py`: framework-bagimsiz `TemporalVerifier`; `track.py`:
   tespit+takip+dogrulama CLI'si.)
-- `alert/` — Olay bildirimi, yuz bulanıklastirma, olay kaydi. (henuz bos)
+- `alert/` — Olay bildirimi, yuz bulanıklastirma, olay kaydi.
+  (`face_blur.py`: YuNet tabanli yuz bulaniklastirma — model
+  `scripts/download_face_model.py` ile indirilir; `incident.py`:
+  dogrulanmis olaylarin kaydi (`Incident`/`IncidentRecorder`);
+  `monitor.py`: tespit+takip+dogrulama+kayit CLI'si.)
 - `api/` — FastAPI/WebSocket sunucusu, guvenlik paneline veri akisi. (henuz bos)
 - `utils/` — Ortak yardimci fonksiyonlar (config okuma, loglama, vb.).
