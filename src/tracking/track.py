@@ -40,9 +40,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--imgsz",
         type=int,
-        default=384,
-        help="Cikarim goruntu boyutu (varsayilan egitimle ayni: 384). "
-        "CPU'da daha hizli calismak icin kucultulebilir (orn. 320).",
+        default=320,
+        help="Cikarim goruntu boyutu (varsayilan 320 - CPU'da bu makinede "
+        "benchmarkta en hizli secenek; egitim 384'te yapildi).",
     )
     return parser.parse_args()
 
